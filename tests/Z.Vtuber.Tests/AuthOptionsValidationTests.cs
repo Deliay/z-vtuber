@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using Z.Vtuber.Auth.Configuration;
 
@@ -72,6 +73,23 @@ public sealed class AuthOptionsValidationTests
         var options = AuthTestOptions.Danmaku();
         options.RoomIds = [];
         Assert.False(new DanmakuOptionsValidator().Validate(null, options).Succeeded);
+    }
+
+    [Fact]
+    public void DanmakuRoomIds_ConfigurationBinding_DoesNotDuplicateDefaultRoom()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Auth:Danmaku:RoomIds:0"] = "30066"
+            })
+            .Build();
+
+        var options = new DanmakuOptions();
+        configuration.GetSection(DanmakuOptions.SectionName).Bind(options);
+
+        Assert.Equal(["30066"], options.RoomIds);
+        Assert.True(new DanmakuOptionsValidator().Validate(null, options).Succeeded);
     }
 
     [Fact]

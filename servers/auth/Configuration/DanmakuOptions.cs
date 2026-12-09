@@ -5,8 +5,12 @@ public sealed class DanmakuOptions
 {
     public const string SectionName = "Auth:Danmaku";
 
-    /// <summary>要订阅的直播间列表；roomId 全程按字符串处理。</summary>
-    public string[] RoomIds { get; set; } = ["30066"];
+    /// <summary>
+    /// 要订阅的直播间列表；roomId 全程按字符串处理。
+    /// 默认值必须为空：配置绑定对数组是叠加语义，非空默认值会和 appsettings/环境变量各贡献一份，
+    /// 导致相同 roomId 重复并通过不了启动校验。默认房间由 appsettings.json 提供。
+    /// </summary>
+    public string[] RoomIds { get; set; } = [];
 
     public string BaseUrl { get; set; } = "http://localhost:8080";
 
