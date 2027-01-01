@@ -31,7 +31,7 @@ internal static class VideoTestSupport
             return OnGetVideoPlayInfo(cookieId, cookie, bvid, page, ct);
         }
 
-        public Task<JsonElement> GetAccountInfoDataAsync(string cookie, long mid, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<AccountBasicInfo> GetAccountBasicInfoAsync(string cookieId, string cookie, long mid, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<LiveRoomInfo> GetLiveRoomInfoAsync(string cookieId, string cookie, long roomId, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<NavInfo> GetNavInfoV2Async(string cookieId, string cookie, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<SpaceDynamicsPage> GetSpaceDynamicsAsync(string cookieId, string cookie, long mid, string offset, CancellationToken ct = default) => throw new NotSupportedException();

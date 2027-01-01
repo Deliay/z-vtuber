@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Mikibot.Crawler;
 using Mikibot.Crawler.Http;
@@ -43,6 +44,35 @@ public sealed class BiliApiClientTests
         Assert.Equal(1, result.Info.PageCount);
         Assert.Single(result.List);
         Assert.Equal(1L, result.List[0].Uid);
+    }
+
+
+    [Fact]
+    public void AccountBasicInfoParser_ParsesNameAndRoomId()
+    {
+        using var doc = JsonDocument.Parse("""
+        {"mid":123,"name":"主播","live_room":{"roomid":456}}
+        """);
+
+        var info = AccountBasicInfoParser.Parse(doc.RootElement, 999);
+
+        Assert.Equal(123, info.Mid);
+        Assert.Equal(456, info.RoomId);
+        Assert.Equal("主播", info.Uname);
+    }
+
+    [Fact]
+    public void AccountBasicInfoParser_MissingLiveRoom_ReturnsZeroRoomId()
+    {
+        using var doc = JsonDocument.Parse("""
+        {"mid":123,"name":"主播"}
+        """);
+
+        var info = AccountBasicInfoParser.Parse(doc.RootElement, 999);
+
+        Assert.Equal(123, info.Mid);
+        Assert.Equal(0, info.RoomId);
+        Assert.Equal("主播", info.Uname);
     }
 
     private sealed class MockHttpMessageHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> handlerFunc) : HttpMessageHandler

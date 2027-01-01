@@ -88,8 +88,8 @@ public class LiveGuardJobTests(MongoDbFixture fixture) : IClassFixture<MongoDbFi
         accountRepo ??= new AccountBasicInfoRepository(fixture.Database);
         var accountInfoCrawler = new AccountInfoCrawler(
             new FakeBiliApiClient(),
+            new FakeCookieServiceClient(),
             accountRepo,
-            new LiveSessionRepository(fixture.Database),
             new CrawlLockProvider(new FakeDistributedLockProvider()),
             NullLogger<AccountInfoCrawler>.Instance);
 
@@ -345,13 +345,13 @@ public class LiveGuardJobTests(MongoDbFixture fixture) : IClassFixture<MongoDbFi
         };
         var bili = new FakeBiliApiClient
         {
-            AccountInfoProvider = _ => JsonDoc($"{{\"roomId\":{RoomId}}}"),
+            AccountInfoProvider = _ => new AccountBasicInfo(Mid, RoomId, "test"),
         };
         var accountRepo = new AccountBasicInfoRepository(fixture.Database);
         var accountInfoCrawler = new AccountInfoCrawler(
             bili,
+            new FakeCookieServiceClient(),
             accountRepo,
-            new LiveSessionRepository(fixture.Database),
             new CrawlLockProvider(new FakeDistributedLockProvider()),
             NullLogger<AccountInfoCrawler>.Instance);
 
@@ -388,8 +388,8 @@ public class LiveGuardJobTests(MongoDbFixture fixture) : IClassFixture<MongoDbFi
         var accountRepo = new AccountBasicInfoRepository(fixture.Database);
         var accountInfoCrawler = new AccountInfoCrawler(
             bili,
+            new FakeCookieServiceClient(),
             accountRepo,
-            new LiveSessionRepository(fixture.Database),
             new CrawlLockProvider(new FakeDistributedLockProvider()),
             NullLogger<AccountInfoCrawler>.Instance);
 
@@ -476,10 +476,4 @@ public class LiveGuardJobTests(MongoDbFixture fixture) : IClassFixture<MongoDbFi
         public Task CooldownWeiboAsync(string cookieId, TimeSpan duration, CancellationToken ct = default) => Task.CompletedTask;
     }
 
-    private static System.Text.Json.JsonElement JsonDoc(string channelBody)
-    {
-        var json = $"{{\"code\":200,\"data\":{{\"channel\":{channelBody}}}}}";
-        using var doc = System.Text.Json.JsonDocument.Parse(json);
-        return doc.RootElement.Clone();
-    }
 }

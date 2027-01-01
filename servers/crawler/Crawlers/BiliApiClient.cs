@@ -18,9 +18,34 @@ public sealed class SpaceDynamicsPage
     public IReadOnlyList<SpaceDynamicItem> Items { get; set; } = [];
 }
 
+public sealed record AccountBasicInfo(long Mid, long RoomId, string Uname);
+
+internal static class AccountBasicInfoParser
+{
+    public static AccountBasicInfo Parse(JsonElement data, long requestedMid)
+    {
+        var mid = data.TryGetProperty("mid", out var midElement) && midElement.ValueKind == JsonValueKind.Number && midElement.TryGetInt64(out var parsedMid)
+            ? parsedMid
+            : requestedMid;
+        var uname = data.TryGetProperty("name", out var nameElement) && nameElement.ValueKind == JsonValueKind.String
+            ? nameElement.GetString() ?? string.Empty
+            : string.Empty;
+
+        var roomId = 0L;
+        if (data.TryGetProperty("live_room", out var liveRoom) && liveRoom.ValueKind == JsonValueKind.Object
+            && liveRoom.TryGetProperty("roomid", out var roomElement) && roomElement.ValueKind == JsonValueKind.Number
+            && roomElement.TryGetInt64(out var parsedRoomId))
+        {
+            roomId = parsedRoomId;
+        }
+
+        return new AccountBasicInfo(mid, roomId, uname);
+    }
+}
+
 public interface IBiliApiClient
 {
-    Task<JsonElement> GetAccountInfoDataAsync(string cookie, long mid, CancellationToken ct = default);
+    Task<AccountBasicInfo> GetAccountBasicInfoAsync(string cookieId, string cookie, long mid, CancellationToken ct = default);
     Task<LiveRoomInfo> GetLiveRoomInfoAsync(string cookieId, string cookie, long roomId, CancellationToken ct = default);
     Task<NavInfo> GetNavInfoV2Async(string cookieId, string cookie, CancellationToken ct = default);
     Task<SpaceDynamicsPage> GetSpaceDynamicsAsync(string cookieId, string cookie, long mid, string offset, CancellationToken ct = default);
@@ -37,14 +62,12 @@ public sealed class BiliApiClient(IBilibiliAccountProvider accountProvider) : IB
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
-    public async Task<JsonElement> GetAccountInfoDataAsync(string cookie, long mid, CancellationToken ct = default)
+    public async Task<AccountBasicInfo> GetAccountBasicInfoAsync(string cookieId, string cookie, long mid, CancellationToken ct = default)
     {
-        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
-        var raw = await http.GetAsync($"https://ukamnads.icu/api/v2/channel?uId={mid}", ct);
-        raw.EnsureSuccessStatusCode();
-        using var stream = await raw.Content.ReadAsStreamAsync(ct);
-        var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
-        return doc.RootElement.Clone();
+        var provider = await accountProvider.GetProviderAsync(cookieId, cookie, ct);
+        var crawler = provider.GetRequiredService<BiliUserCrawler>();
+        var data = await crawler.GetRawPersonalInfo(mid, ct);
+        return AccountBasicInfoParser.Parse(data, mid);
     }
 
     public async Task<LiveRoomInfo> GetLiveRoomInfoAsync(string cookieId, string cookie, long roomId, CancellationToken ct = default)

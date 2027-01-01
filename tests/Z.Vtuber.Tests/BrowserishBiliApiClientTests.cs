@@ -202,27 +202,52 @@ public sealed class BrowserishBiliApiClientTests
     }
 
     [Fact]
-    public async Task GetAccountInfoDataAsync_DelegatesDirectly()
+    public async Task GetAccountBasicInfoAsync_SendsCorrectRequest_AndParsesFields()
     {
         // Arrange
-        var expectedJson = """{"mid":67890,"name":"TestAccount"}""";
+        var responseJson = """
+        {
+            "code": 0,
+            "data": {
+                "mid": 67890,
+                "name": "TestAccount",
+                "live_room": {
+                    "roomid": 12345,
+                    "title": "Test Stream",
+                    "liveStatus": 1
+                }
+            }
+        }
+        """;
+
         var handler = new MockHttpMessageHandler(async request =>
         {
-            Assert.Contains("ukamnads.icu", request.RequestUri?.ToString());
+            if (request.RequestUri?.ToString().Contains("bilibili.com") == true &&
+                !request.RequestUri.ToString().Contains("x/space/acc/info"))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("<html>Warmup</html>")
+                };
+            }
+
+            Assert.Contains("x/space/acc/info", request.RequestUri?.ToString());
+            Assert.Contains($"mid={TestMid}", request.RequestUri?.ToString());
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(expectedJson)
+                Content = new StringContent(responseJson)
             };
         });
 
         var client = new BrowserishBiliApiClient(handler, _options, CreateMockAccountProvider());
 
         // Act
-        var result = await client.GetAccountInfoDataAsync(TestCookie, TestMid);
+        var result = await client.GetAccountBasicInfoAsync("cookie-id", TestCookie, TestMid);
 
         // Assert
-        Assert.Equal(67890, result.GetProperty("mid").GetInt64());
-        Assert.Equal("TestAccount", result.GetProperty("name").GetString());
+        Assert.Equal(TestMid, result.Mid);
+        Assert.Equal(TestRoomId, result.RoomId);
+        Assert.Equal("TestAccount", result.Uname);
     }
 
     [Fact]

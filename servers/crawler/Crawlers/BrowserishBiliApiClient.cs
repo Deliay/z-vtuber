@@ -232,14 +232,36 @@ public sealed class BrowserishBiliApiClient : IBiliApiClient, IDisposable
         return doc.RootElement.Clone();
     }
 
-    public async Task<JsonElement> GetAccountInfoDataAsync(string cookie, long mid, CancellationToken ct = default)
+    public async Task<AccountBasicInfo> GetAccountBasicInfoAsync(string cookieId, string cookie, long mid, CancellationToken ct = default)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"https://ukamnads.icu/api/v2/channel?uId={mid}");
-        using var raw = await _httpClient.SendAsync(request, ct);
-        raw.EnsureSuccessStatusCode();
-        using var stream = await raw.Content.ReadAsStreamAsync(ct);
-        var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
-        return doc.RootElement.Clone();
+        await EnsureWarmupAsync(ct);
+        await DelayAsync(ct);
+
+        var account = await _accountProvider.GetProviderAsync(cookieId, cookie, ct);
+        var biliAccount = account.GetRequiredService<BilibiliAccount>();
+        var parameters = new List<KeyValuePair<string, string>>
+        {
+            new("mid", mid.ToString()),
+            new("type", "0"),
+            new("web_location", "444.8"),
+        };
+        var query = biliAccount.Sign(parameters);
+        var url = $"https://api.bilibili.com/x/space/acc/info?{query}";
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Add("Cookie", cookie);
+
+        using var response = await _httpClient.SendAsync(request, ct);
+        response.EnsureSuccessStatusCode();
+
+        await using var stream = await response.Content.ReadAsStreamAsync(ct);
+        var apiResponse = await JsonSerializer.DeserializeAsync<BilibiliApiResponse<JsonElement>>(stream, JsonOptions, ct);
+        if (apiResponse.Code != 0)
+        {
+            throw new InvalidOperationException($"bilibili api returned code {apiResponse.Code}");
+        }
+
+        return AccountBasicInfoParser.Parse(apiResponse.Data, mid);
     }
 
     public void Dispose()

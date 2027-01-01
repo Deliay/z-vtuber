@@ -1,5 +1,5 @@
-using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
+using Z.Vtuber.Crawler.Crawlers;
 using Z.Vtuber.Crawler.Jobs;
 using Z.Vtuber.Common.Persistence;
 using Z.Vtuber.Common.Persistence.Entities;
@@ -15,8 +15,8 @@ public class SubscriptionOnboardingTests(MongoDbFixture fixture) : IClassFixture
 
     public Task DisposeAsync() => Task.CompletedTask;
 
-    private static JsonElement AccountInfoFor(long mid) =>
-        JsonDocument.Parse($@"{{""code"":200,""data"":{{""channel"":{{""uId"":{mid},""roomId"":123456,""uName"":""test""}},""lives"":[]}}}}").RootElement.Clone();
+    private static AccountBasicInfo AccountInfoFor(long mid) =>
+        new(mid, 123456, "test");
 
     [Fact]
     public async Task Subscribe_NewMid_TriggersImmediateAccountInfoCrawl()
@@ -24,8 +24,7 @@ public class SubscriptionOnboardingTests(MongoDbFixture fixture) : IClassFixture
         var subscription = new SubscriptionService(fixture.Database);
         var bili = new FakeBiliApiClient { AccountInfoProvider = AccountInfoFor };
         var accountRepository = new AccountBasicInfoRepository(fixture.Database);
-        var liveSessionRepository = new LiveSessionRepository(fixture.Database);
-        var crawler = new AccountInfoCrawler(bili, accountRepository, liveSessionRepository, new CrawlLockProvider(new FakeDistributedLockProvider()), NullLogger<AccountInfoCrawler>.Instance);
+        var crawler = new AccountInfoCrawler(bili, new FakeCookieServiceClient(), accountRepository, new CrawlLockProvider(new FakeDistributedLockProvider()), NullLogger<AccountInfoCrawler>.Instance);
 
         Task? crawlTask = null;
         subscription.Subscribed += (mid, type) => crawlTask = crawler.CrawlAsync(mid);

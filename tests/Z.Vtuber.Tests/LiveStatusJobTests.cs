@@ -46,8 +46,8 @@ public class LiveStatusJobTests(MongoDbFixture fixture) : IClassFixture<MongoDbF
         bili.LiveRoomInfoProvider = _ => roomInfo;
         var accountInfoCrawler = new AccountInfoCrawler(
             bili,
+            new FakeCookieServiceClient(),
             new AccountBasicInfoRepository(fixture.Database),
-            new LiveSessionRepository(fixture.Database),
             new CrawlLockProvider(new FakeDistributedLockProvider()),
             NullLogger<AccountInfoCrawler>.Instance);
 
