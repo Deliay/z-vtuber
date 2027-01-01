@@ -49,8 +49,10 @@ public sealed class ResilientBiliApiClient : IBiliApiClient
         => ExecuteWithResilienceAsync(cookieId, cookie, $"guard:{roomId}", c => _direct.GetRoomGuardListAsync(cookieId, c, roomId, bId, page, ct),
             c => _browser.GetRoomGuardListAsync(cookieId, c, roomId, bId, page, ct));
 
-    public Task<JsonElement> GetAccountInfoDataAsync(string cookie, long mid, CancellationToken ct = default)
-        => _direct.GetAccountInfoDataAsync(cookie, mid, ct);
+    public Task<AccountBasicInfo> GetAccountBasicInfoAsync(string cookieId, string cookie, long mid, CancellationToken ct = default)
+        => ExecuteWithResilienceAsync(cookieId, cookie, $"account:{mid}",
+            c => _direct.GetAccountBasicInfoAsync(cookieId, c, mid, ct),
+            c => _browser.GetAccountBasicInfoAsync(cookieId, c, mid, ct));
 
     public Task<VideoPlayInfo> GetVideoPlayInfoAsync(string cookieId, string cookie, string bvid, int page, CancellationToken ct = default)
         => ExecuteWithResilienceAsync(cookieId, cookie, $"video:{bvid}",

@@ -21,7 +21,7 @@ public sealed class ResilientBiliApiClientTests
         public Func<string, string, long, CancellationToken, Task<LiveRoomInfo>>? LiveRoomInfoFunc { get; set; }
         public Func<string, string, CancellationToken, Task<NavInfo>>? NavInfoFunc { get; set; }
         public Func<string, string, long, string, CancellationToken, Task<SpaceDynamicsPage>>? SpaceDynamicsFunc { get; set; }
-        public Func<string, long, CancellationToken, Task<JsonElement>>? AccountInfoFunc { get; set; }
+        public Func<string, string, long, CancellationToken, Task<AccountBasicInfo>>? AccountBasicInfoFunc { get; set; }
         public Func<string, string, long, long, int, CancellationToken, Task<GuardInfo>>? RoomGuardListFunc { get; set; }
 
         public Task<LiveRoomInfo> GetLiveRoomInfoAsync(string cookieId, string cookie, long roomId, CancellationToken ct = default)
@@ -48,12 +48,12 @@ public sealed class ResilientBiliApiClientTests
                 ?? Task.FromResult(new SpaceDynamicsPage { HasMore = false, Offset = "", Items = [] });
         }
 
-        public Task<JsonElement> GetAccountInfoDataAsync(string cookie, long mid, CancellationToken ct = default)
+        public Task<AccountBasicInfo> GetAccountBasicInfoAsync(string cookieId, string cookie, long mid, CancellationToken ct = default)
         {
             Interlocked.Increment(ref _callCount);
             LastCookie = cookie;
-            return AccountInfoFunc?.Invoke(cookie, mid, ct)
-                ?? Task.FromResult(JsonDocument.Parse("""{"mid":0}""").RootElement.Clone());
+            return AccountBasicInfoFunc?.Invoke(cookieId, cookie, mid, ct)
+                ?? Task.FromResult(new AccountBasicInfo(mid, 0, string.Empty));
         }
 
         public Task<GuardInfo> GetRoomGuardListAsync(string cookieId, string cookie, long roomId, long bId, int page = 1, CancellationToken ct = default)
@@ -363,29 +363,53 @@ public sealed class ResilientBiliApiClientTests
     }
 
     [Fact]
-    public async Task GetAccountInfoDataAsync_AlwaysUsesDirect()
+    public async Task GetAccountBasicInfoAsync_DirectRiskControl_DegradesToBrowser()
     {
         var direct = new TrackingBiliApiClient
         {
-            AccountInfoFunc = (_, _, _) =>
-                Task.FromResult(JsonDocument.Parse("""{"mid":123}""").RootElement.Clone())
+            AccountBasicInfoFunc = (_, _, _, _) => throw MakeRiskControl("cookie12345678")
         };
+        var browserCalled = false;
         var browser = new TrackingBiliApiClient
         {
-            AccountInfoFunc = (_, _, _) =>
-                Task.FromResult(JsonDocument.Parse("""{"mid":456}""").RootElement.Clone())
+            AccountBasicInfoFunc = (_, _, mid, _) =>
+            {
+                browserCalled = true;
+                return Task.FromResult(new AccountBasicInfo(mid, 123456, "from-browser"));
+            }
         };
         var opts = DefaultOptions();
-        opts.FetchMode = BiliFetchMode.Browser;
         var sut = new ResilientBiliApiClient(
             direct, browser, opts,
             new CrawlBackoffRegistry(Options.Create(opts)), new FakeCookieServiceClient(),
             NullLogger<ResilientBiliApiClient>.Instance);
 
-        var result = await sut.GetAccountInfoDataAsync("cookie1", 123);
+        var result = await sut.GetAccountBasicInfoAsync("cookie12345678", "cookie12345678", 123);
 
+        Assert.True(browserCalled);
+        Assert.Equal("from-browser", result.Uname);
+        Assert.Equal(123456, result.RoomId);
         Assert.Equal(1, direct.CallCount);
+        Assert.Equal(1, browser.CallCount);
+    }
+
+    [Fact]
+    public async Task GetAccountBasicInfoAsync_BackoffActiveOnAccountMidKey_ThrowsBackoff()
+    {
+        var direct = new TrackingBiliApiClient();
+        var browser = new TrackingBiliApiClient();
+        var opts = DefaultOptions();
+        var registry = new CrawlBackoffRegistry(Options.Create(opts));
+        registry.ReportRiskControl("account:123");
+        var sut = new ResilientBiliApiClient(
+            direct, browser, opts,
+            registry, new FakeCookieServiceClient(),
+            NullLogger<ResilientBiliApiClient>.Instance);
+
+        await Assert.ThrowsAsync<CrawlBackoffActiveException>(
+            () => sut.GetAccountBasicInfoAsync("cookie1", "cookie1", 123));
+
+        Assert.Equal(0, direct.CallCount);
         Assert.Equal(0, browser.CallCount);
-        Assert.Equal(123, result.GetProperty("mid").GetInt64());
     }
 }

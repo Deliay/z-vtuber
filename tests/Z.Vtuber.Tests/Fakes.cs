@@ -16,14 +16,10 @@ namespace Z.Vtuber.Tests;
 
 public sealed class FakeBiliApiClient : IBiliApiClient
 {
-    public Func<long, JsonElement>? AccountInfoProvider { get; set; }
+    public Func<long, AccountBasicInfo>? AccountInfoProvider { get; set; }
 
-    public Task<JsonElement> GetAccountInfoDataAsync(string cookie, long mid, CancellationToken ct = default)
-    {
-        var data = AccountInfoProvider?.Invoke(mid)
-            ?? JsonDocument.Parse("""{"mid":0}""").RootElement.Clone();
-        return Task.FromResult(data);
-    }
+    public Task<AccountBasicInfo> GetAccountBasicInfoAsync(string cookieId, string cookie, long mid, CancellationToken ct = default) =>
+        Task.FromResult(AccountInfoProvider?.Invoke(mid) ?? new AccountBasicInfo(mid, 0, string.Empty));
 
     public Func<long, LiveRoomInfo>? LiveRoomInfoProvider { get; set; }
 

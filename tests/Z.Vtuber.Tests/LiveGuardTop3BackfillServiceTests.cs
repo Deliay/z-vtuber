@@ -78,8 +78,8 @@ public class LiveGuardTop3BackfillServiceTests(MongoDbFixture fixture) : IClassF
             cookieServiceClient ?? new FakeCookieServiceClient(),
             new AccountInfoCrawler(
                 bili,
+                new FakeCookieServiceClient(),
                 accountRepo,
-                new LiveSessionRepository(fixture.Database),
                 new CrawlLockProvider(new FakeDistributedLockProvider()),
                 NullLogger<AccountInfoCrawler>.Instance),
             fixture.Database,

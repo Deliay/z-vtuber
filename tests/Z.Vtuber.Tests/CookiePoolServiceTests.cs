@@ -93,8 +93,8 @@ public class CookiePoolServiceTests(MongoDbFixture fixture) : IClassFixture<Mong
         public Task<SpaceDynamicsPage> GetSpaceDynamicsAsync(string cookieId, string cookie, long mid, string offset, CancellationToken ct = default)
             => Task.FromResult(new SpaceDynamicsPage { HasMore = false, Offset = "", Items = [] });
 
-        public Task<System.Text.Json.JsonElement> GetAccountInfoDataAsync(string cookie, long mid, CancellationToken ct = default)
-            => Task.FromResult(System.Text.Json.JsonDocument.Parse("""{"mid":0}""").RootElement.Clone());
+        public Task<AccountBasicInfo> GetAccountBasicInfoAsync(string cookieId, string cookie, long mid, CancellationToken ct = default)
+            => Task.FromResult(new AccountBasicInfo(mid, 0, string.Empty));
 
         public Task<GuardInfo> GetRoomGuardListAsync(string cookieId, string cookie, long roomId, long bId, int page = 1, CancellationToken ct = default)
             => Task.FromResult(new GuardInfo { Info = new GuardInfo.PageInfo { PageCount = 1 }, List = [] });
